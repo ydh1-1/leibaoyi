@@ -1,6 +1,25 @@
 'use strict'
 const path = require('path')
 
+// —— dev-server 稳定性兜底 ——
+// webpack-dev-server 3 的 sockjs 客户端与 http-proxy-middleware 0.19 的 ws 代理，
+// 在连接被对端 reset（后端重启 / 心跳超时 / 浏览器刷新瞬间）时会抛出未处理的
+// socket error（ECONNRESET/EPIPE 等），直接导致整个 node 进程崩溃、前端全部接口失效。
+// 开发模式下捕获这些可预期的网络错误：记录日志、让进程继续运行（不影响生产构建）。
+if (process.env.NODE_ENV !== 'production') {
+  const swallowNetworkErr = (err) => {
+    if (err && ['ECONNRESET', 'EPIPE', 'ECONNREFUSED', 'ETIMEDOUT', 'ECONNABORTED', 'EAI_AGAIN'].includes(err.code)) {
+      console.error('[dev-server] 捕获连接异常，继续运行:', err.code)
+      return
+    }
+    console.error('[dev-server] uncaughtException:', err && err.stack ? err.stack : err)
+  }
+  process.on('uncaughtException', swallowNetworkErr)
+  process.on('unhandledRejection', (reason) => {
+    console.error('[dev-server] unhandledRejection:', reason && reason.stack ? reason.stack : reason)
+  })
+}
+
 function resolve(dir) {
   return path.join(__dirname, dir)
 }
@@ -31,7 +50,7 @@ module.exports = {
   devServer: {
     host: '0.0.0.0',
     port: port,
-    open: true,
+    open: false,
     proxy: {
       // detail: https://cli.vuejs.org/config/#devserver-proxy
       [process.env.VUE_APP_BASE_API]: {
@@ -40,6 +59,12 @@ module.exports = {
         ws: true,
         pathRewrite: {
           ['^' + process.env.VUE_APP_BASE_API]: ''
+        },
+        onError: (err, req, res) => {
+          console.error('[dev-proxy] 代理错误:', err && err.code ? err.code : err)
+          if (res && typeof res.writeHead === 'function') {
+            try { res.writeHead(502, { 'Content-Type': 'application/json' }); res.end('{"code":502,"msg":"后端代理不可用"}') } catch (e) {}
+          }
         }
       },
       // springdoc proxy
