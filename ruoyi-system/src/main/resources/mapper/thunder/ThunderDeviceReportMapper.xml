@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderDeviceReportMapper">
+    <resultMap id="ReportResult" type="ThunderDeviceReport">
+        <id property="reportId" column="report_id"/>
+        <result property="deviceId" column="device_id"/>
+        <result property="messageId" column="message_id"/>
+        <result property="sourceSequence" column="source_sequence"/>
+        <result property="requestHash" column="request_hash"/>
+        <result property="processStatus" column="process_status"/>
+        <result property="observationId" column="observation_id"/>
+        <result property="eventCount" column="event_count"/>
+        <result property="failureReason" column="failure_reason"/>
+        <result property="receivedTime" column="received_time"/>
+        <result property="processedTime" column="processed_time"/>
+    </resultMap>
+    <select id="selectByDeviceMessage" resultMap="ReportResult">
+        select report_id,device_id,message_id,source_sequence,request_hash,process_status,
+          observation_id,event_count,failure_reason,received_time,processed_time
+        from thunder_device_report where device_id=#{deviceId} and message_id=#{messageId}
+    </select>
+    <select id="selectMaxSequence" resultType="java.lang.Long">
+        select max(source_sequence) from thunder_device_report where device_id=#{deviceId}
+    </select>
+    <insert id="insertProcessing" parameterType="ThunderDeviceReport" useGeneratedKeys="true" keyProperty="reportId">
+        insert ignore into thunder_device_report(device_id,message_id,source_sequence,request_hash,process_status,received_time)
+        values(#{deviceId},#{messageId},#{sourceSequence},#{requestHash},'PROCESSING',now())
+    </insert>
+    <update id="markSucceeded" parameterType="ThunderDeviceReport">
+        update thunder_device_report set process_status='SUCCEEDED',observation_id=#{observationId},
+          event_count=#{eventCount},failure_reason=null,processed_time=now() where report_id=#{reportId}
+    </update>
+    <update id="markFailed">
+        update thunder_device_report set process_status='FAILED',failure_reason=#{failureReason},processed_time=now()
+        where report_id=#{reportId}
+    </update>
+</mapper>

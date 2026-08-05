@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderObservationMapper">
+    <resultMap id="ObservationResult" type="ThunderObservation">
+        <id property="observationId" column="observation_id"/>
+        <result property="stationId" column="station_id"/>
+        <result property="deviceId" column="device_id"/>
+        <result property="electricField" column="electric_field"/>
+        <result property="fieldChangeRate" column="field_change_rate"/>
+        <result property="strikeCount1min" column="strike_count_1min"/>
+        <result property="nearestDistance" column="nearest_distance"/>
+        <result property="nearestDirection" column="nearest_direction"/>
+        <result property="thunderLevel" column="thunder_level"/>
+        <result property="simulationState" column="simulation_state"/>
+        <result property="sourceMessageId" column="source_message_id"/>
+        <result property="qualityLevel" column="quality_level"/>
+        <result property="collectTime" column="collect_time"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+    <insert id="insertThunderObservation" parameterType="ThunderObservation" useGeneratedKeys="true" keyProperty="observationId">
+        insert into thunder_observation(station_id,device_id,electric_field,field_change_rate,strike_count_1min,nearest_distance,
+          nearest_direction,thunder_level,simulation_state,source_message_id,quality_level,collect_time,create_time)
+        values(#{stationId},#{deviceId},#{electricField},#{fieldChangeRate},#{strikeCount1min},#{nearestDistance},
+          #{nearestDirection},#{thunderLevel},#{simulationState},#{sourceMessageId},#{qualityLevel},#{collectTime},now())
+    </insert>
+    <select id="selectLatestByDevice" resultMap="ObservationResult">
+        select observation_id,station_id,device_id,electric_field,field_change_rate,strike_count_1min,nearest_distance,
+               nearest_direction,thunder_level,simulation_state,source_message_id,quality_level,collect_time,create_time
+        from thunder_observation where device_id=#{deviceId} order by collect_time desc limit 1
+    </select>
+    <select id="selectLatestByStation" resultMap="ObservationResult">
+        select observation_id,station_id,device_id,electric_field,field_change_rate,strike_count_1min,nearest_distance,
+               nearest_direction,thunder_level,simulation_state,source_message_id,quality_level,collect_time,create_time
+        from thunder_observation where station_id=#{stationId} order by collect_time desc limit 1
+    </select>
+    <select id="selectLatestForAllDevices" resultMap="ObservationResult">
+        select o.* from thunder_observation o
+        inner join (select device_id,max(observation_id) observation_id from thunder_observation group by device_id) x
+          on x.observation_id=o.observation_id
+        order by o.device_id
+    </select>
+    <select id="selectTrend" resultMap="ObservationResult">
+        select observation_id,station_id,device_id,electric_field,field_change_rate,strike_count_1min,nearest_distance,
+               nearest_direction,thunder_level,simulation_state,source_message_id,quality_level,collect_time,create_time
+        from thunder_observation where device_id=#{deviceId}
+          and collect_time &gt;= date_sub(now(),interval #{minutes} minute)
+        order by collect_time
+    </select>
+    <select id="selectFieldStats" resultType="java.util.Map">
+        select count(*) as sampleCount,
+               coalesce(round(avg(electric_field),2),0) as avgField,
+               coalesce(max(electric_field),0) as maxField,
+               coalesce(min(electric_field),0) as minField
+        from thunder_observation
+        where device_id=#{deviceId}
+        <if test="beginTime != null and beginTime != ''">and collect_time &gt;= #{beginTime}</if>
+        <if test="endTime != null and endTime != ''">and collect_time &lt;= #{endTime}</if>
+    </select>
+    <select id="selectLatestField" resultType="java.util.Map">
+        select electric_field as electricField, collect_time as collectTime
+        from thunder_observation where device_id=#{deviceId}
+        order by collect_time desc limit 1
+    </select>
+    <select id="selectGovernanceBoundary" resultType="ThunderGovernanceBoundary">
+        select count(*) as rowCount, max(observation_id) as maxId
+        from thunder_observation where collect_time &lt; #{keepBefore}
+    </select>
+    <delete id="deleteGovernanceBatch">
+        delete from thunder_observation
+        where collect_time &lt; #{keepBefore} and observation_id &lt;= #{maxId}
+        order by observation_id limit #{batchSize}
+    </delete>
+</mapper>

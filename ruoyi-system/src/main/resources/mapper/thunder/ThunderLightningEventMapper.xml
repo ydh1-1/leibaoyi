@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderLightningEventMapper">
+    <resultMap id="EventResult" type="ThunderLightningEvent">
+        <id property="eventId" column="event_id"/>
+        <result property="eventCode" column="event_code"/>
+        <result property="sourceEventId" column="source_event_id"/>
+        <result property="sourceMessageId" column="source_message_id"/>
+        <result property="stationId" column="station_id"/>
+        <result property="stationName" column="station_name"/>
+        <result property="deviceId" column="device_id"/>
+        <result property="deviceName" column="device_name"/>
+        <result property="eventTime" column="event_time"/>
+        <result property="distanceKm" column="distance_km"/>
+        <result property="distanceRange" column="distance_range"/>
+        <result property="direction" column="direction"/>
+        <result property="lightningType" column="lightning_type"/>
+        <result property="polarity" column="polarity"/>
+        <result property="amplitude" column="amplitude"/>
+        <result property="strikeLatitude" column="strike_latitude"/>
+        <result property="strikeLongitude" column="strike_longitude"/>
+        <result property="qualityLevel" column="quality_level"/>
+        <result property="eventAgeSeconds" column="event_age_seconds"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+    <sql id="eventColumns">
+        select e.event_id,e.event_code,e.source_event_id,e.source_message_id,e.station_id,s.station_name,e.device_id,d.device_name,e.event_time,
+          e.distance_km,e.distance_range,e.direction,e.lightning_type,e.polarity,e.amplitude,
+          e.strike_latitude,e.strike_longitude,e.quality_level,e.create_time,
+          timestampdiff(second,e.event_time,now()) event_age_seconds
+        from thunder_lightning_event e
+        left join thunder_station s on s.station_id=e.station_id
+        left join thunder_device d on d.device_id=e.device_id
+    </sql>
+    <select id="selectThunderLightningEventById" resultMap="EventResult">
+        <include refid="eventColumns"/> where e.event_id=#{eventId}
+    </select>
+    <select id="selectThunderLightningEventList" parameterType="ThunderLightningEvent" resultMap="EventResult">
+        <include refid="eventColumns"/>
+        <where>
+            <if test="stationId != null">and e.station_id=#{stationId}</if>
+            <if test="deviceId != null">and e.device_id=#{deviceId}</if>
+            <if test="lightningType != null and lightningType != ''">and e.lightning_type=#{lightningType}</if>
+            <if test="distanceRange != null and distanceRange != ''">and e.distance_range=#{distanceRange}</if>
+            <if test="beginTime != null and beginTime != ''">and e.event_time &gt;= #{beginTime}</if>
+            <if test="endTime != null and endTime != ''">and e.event_time &lt;= #{endTime}</if>
+        </where>
+        order by e.event_time desc
+    </select>
+    <select id="selectRecentEvents" resultMap="EventResult">
+        <include refid="eventColumns"/>
+        where e.event_time &gt;= date_sub(now(),interval #{minutes} minute)
+        <if test="stationId != null">and e.station_id=#{stationId}</if>
+        order by e.event_time desc limit #{limit}
+    </select>
+    <select id="selectEventsByRange" resultMap="EventResult">
+        <include refid="eventColumns"/>
+        where e.event_time &gt;= #{beginTime} and e.event_time &lt;= #{endTime}
+        <if test="stationId != null">and e.station_id=#{stationId}</if>
+        order by e.event_time desc limit #{limit}
+    </select>
+    <select id="countRecentEvents" resultType="int">
+        select count(*) from thunder_lightning_event
+        where station_id=#{stationId} and device_id=#{deviceId}
+          and event_time between date_sub(#{referenceTime},interval #{seconds} second) and #{referenceTime}
+          and coalesce(quality_level,'UNKNOWN') in ('A','B','UNKNOWN')
+        <if test="!includeCloud">and lightning_type = 'CLOUD_TO_GROUND'</if>
+    </select>
+    <select id="selectLastEventTimeByStation" resultType="java.util.Date">
+        select max(event_time) from thunder_lightning_event where station_id=#{stationId}
+          and event_time &lt;= #{referenceTime}
+          and coalesce(quality_level,'UNKNOWN') in ('A','B','UNKNOWN')
+    </select>
+    <insert id="insertThunderLightningEvent" parameterType="ThunderLightningEvent" useGeneratedKeys="true" keyProperty="eventId">
+        insert ignore into thunder_lightning_event(event_code,source_event_id,source_message_id,station_id,device_id,event_time,distance_km,distance_range,
+          direction,lightning_type,polarity,amplitude,strike_latitude,strike_longitude,quality_level,create_time)
+        values(#{eventCode},#{sourceEventId},#{sourceMessageId},#{stationId},#{deviceId},#{eventTime},#{distanceKm},#{distanceRange},
+          #{direction},#{lightningType},#{polarity},#{amplitude},#{strikeLatitude},#{strikeLongitude},#{qualityLevel},now())
+    </insert>
+    <select id="countByTime" resultType="long">
+        select count(*) from thunder_lightning_event
+        where event_time &gt;= #{beginTime} and event_time &lt;= #{endTime}
+        <if test="stationId != null">and station_id=#{stationId}</if>
+    </select>
+    <select id="countGroundByTime" resultType="long">
+        select count(*) from thunder_lightning_event
+        where lightning_type = 'CLOUD_TO_GROUND'
+          and event_time &gt;= #{beginTime} and event_time &lt;= #{endTime}
+        <if test="stationId != null">and station_id=#{stationId}</if>
+    </select>
+    <select id="countCloudByTime" resultType="long">
+        select count(*) from thunder_lightning_event
+        where lightning_type in ('INTRA_CLOUD','CLOUD_TO_CLOUD')
+          and event_time &gt;= #{beginTime} and event_time &lt;= #{endTime}
+        <if test="stationId != null">and station_id=#{stationId}</if>
+    </select>
+    <select id="countUnknownTypeByTime" resultType="long">
+        select count(*) from thunder_lightning_event
+        where (lightning_type is null or lightning_type='UNKNOWN')
+          and event_time &gt;= #{beginTime} and event_time &lt;= #{endTime}
+        <if test="stationId != null">and station_id=#{stationId}</if>
+    </select>
+    <select id="selectAmplitudeDistribution" resultType="java.util.Map">
+        select
+          case
+            when abs(amplitude) &lt; 20 then '0-20kA'
+            when abs(amplitude) &lt; 50 then '20-50kA'
+            when abs(amplitude) &lt; 100 then '50-100kA'
+            when abs(amplitude) &lt; 150 then '100-150kA'
+            else '150kA以上'
+          end as rangeName,
+          count(*) as cnt
+        from thunder_lightning_event
+        where amplitude is not null and event_time &gt;= #{beginTime} and event_time &lt;= #{endTime}
+        group by rangeName
+        order by min(abs(amplitude))
+    </select>
+    <select id="selectDailyLightningStats" resultType="java.util.Map">
+        select date(event_time) as statDate,
+               count(*) as eventCount,
+               coalesce(max(abs(amplitude)),0) as maxAmplitude
+        from thunder_lightning_event
+        where event_time &gt;= #{beginTime} and event_time &lt;= #{endTime}
+        <if test="stationId != null">and station_id=#{stationId}</if>
+        group by date(event_time)
+        order by statDate
+    </select>
+    <select id="selectGovernanceBoundary" resultType="ThunderGovernanceBoundary">
+        select count(*) as rowCount, max(event_id) as maxId
+        from thunder_lightning_event where event_time &lt; #{keepBefore}
+    </select>
+    <delete id="deleteGovernanceBatch">
+        delete from thunder_lightning_event
+        where event_time &lt; #{keepBefore} and event_id &lt;= #{maxId}
+        order by event_id limit #{batchSize}
+    </delete>
+</mapper>

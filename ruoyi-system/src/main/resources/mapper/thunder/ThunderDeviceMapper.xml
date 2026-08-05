@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderDeviceMapper">
+    <resultMap id="DeviceResult" type="ThunderDevice">
+        <id property="deviceId" column="device_id"/>
+        <result property="deviceCode" column="device_code"/>
+        <result property="deviceName" column="device_name"/>
+        <result property="stationId" column="station_id"/>
+        <result property="stationName" column="station_name"/>
+        <result property="deviceType" column="device_type"/>
+        <result property="deviceModel" column="device_model"/>
+        <result property="deviceRole" column="device_role"/>
+        <result property="protocolType" column="protocol_type"/>
+        <result property="receiveCount" column="receive_count"/>
+        <result property="communicationErrorCount" column="communication_error_count"/>
+        <result property="deviceIp" column="device_ip"/>
+        <result property="devicePort" column="device_port"/>
+        <result property="onlineStatus" column="online_status"/>
+        <result property="runningStatus" column="running_status"/>
+        <result property="lastHeartbeatTime" column="last_heartbeat_time"/>
+        <result property="lastDataTime" column="last_data_time"/>
+        <result property="softwareVersion" column="software_version"/>
+        <result property="status" column="status"/>
+        <result property="remark" column="remark"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <sql id="deviceColumns">
+        select d.device_id,d.device_code,d.device_name,d.station_id,s.station_name,d.device_type,
+               d.device_model,d.device_role,d.protocol_type,d.receive_count,d.communication_error_count,
+               d.device_ip,d.device_port,d.online_status,d.running_status,
+               d.last_heartbeat_time,d.last_data_time,d.software_version,d.status,d.remark,
+               d.create_by,d.create_time,d.update_by,d.update_time
+        from thunder_device d left join thunder_station s on s.station_id=d.station_id
+    </sql>
+    <select id="selectThunderDeviceById" resultMap="DeviceResult">
+        <include refid="deviceColumns"/> where d.device_id=#{deviceId}
+    </select>
+    <select id="selectThunderDeviceByIdForUpdate" resultMap="DeviceResult">
+        <include refid="deviceColumns"/> where d.device_id=#{deviceId} for update
+    </select>
+    <select id="selectThunderDeviceList" parameterType="ThunderDevice" resultMap="DeviceResult">
+        <include refid="deviceColumns"/>
+        <where>
+            <if test="deviceCode != null and deviceCode != ''">and d.device_code like concat('%',#{deviceCode},'%')</if>
+            <if test="deviceName != null and deviceName != ''">and d.device_name like concat('%',#{deviceName},'%')</if>
+            <if test="stationId != null">and d.station_id=#{stationId}</if>
+            <if test="deviceType != null and deviceType != ''">and d.device_type=#{deviceType}</if>
+            <if test="onlineStatus != null and onlineStatus != ''">and d.online_status=#{onlineStatus}</if>
+            <if test="runningStatus != null and runningStatus != ''">and d.running_status=#{runningStatus}</if>
+            <if test="status != null and status != ''">and d.status=#{status}</if>
+        </where>
+        order by d.device_code
+    </select>
+    <select id="selectSimulationDevices" resultMap="DeviceResult">
+        <include refid="deviceColumns"/>
+        where d.status='0' and d.online_status='1'
+        and d.device_type in ('LIGHTNING_DETECTOR','ELECTRIC_FIELD_MILL','COMPOSITE')
+        order by d.device_id
+    </select>
+    <insert id="insertThunderDevice" parameterType="ThunderDevice" useGeneratedKeys="true" keyProperty="deviceId">
+        insert into thunder_device(device_code,device_name,station_id,device_type,device_model,device_role,protocol_type,
+          device_ip,device_port,online_status,running_status,last_heartbeat_time,last_data_time,software_version,status,remark,create_by,create_time)
+        values(#{deviceCode},#{deviceName},#{stationId},#{deviceType},#{deviceModel},#{deviceRole},#{protocolType},
+          #{deviceIp},#{devicePort},#{onlineStatus},#{runningStatus},#{lastHeartbeatTime},#{lastDataTime},#{softwareVersion},#{status},#{remark},#{createBy},now())
+    </insert>
+    <update id="updateThunderDevice" parameterType="ThunderDevice">
+        update thunder_device
+        <set>
+            <if test="deviceCode != null">device_code=#{deviceCode},</if>
+            <if test="deviceName != null">device_name=#{deviceName},</if>
+            <if test="stationId != null">station_id=#{stationId},</if>
+            <if test="deviceType != null">device_type=#{deviceType},</if>
+            device_model=#{deviceModel},
+            <if test="deviceRole != null">device_role=#{deviceRole},</if>
+            <if test="protocolType != null">protocol_type=#{protocolType},</if>
+            <if test="receiveCount != null">receive_count=#{receiveCount},</if>
+            <if test="communicationErrorCount != null">communication_error_count=#{communicationErrorCount},</if>
+            device_ip=#{deviceIp}, device_port=#{devicePort},
+            <if test="onlineStatus != null">online_status=#{onlineStatus},</if>
+            <if test="runningStatus != null">running_status=#{runningStatus},</if>
+            <if test="lastHeartbeatTime != null">last_heartbeat_time=#{lastHeartbeatTime},</if>
+            <if test="lastDataTime != null">last_data_time=#{lastDataTime},</if>
+            software_version=#{softwareVersion},
+            <if test="status != null">status=#{status},</if>
+            remark=#{remark}, update_by=#{updateBy}, update_time=now()
+        </set>
+        where device_id=#{deviceId}
+    </update>
+    <select id="selectPrimaryByStation" resultMap="DeviceResult">
+        <include refid="deviceColumns"/>
+        where d.station_id=#{stationId} and d.status='0' and d.device_role='PRIMARY'
+        order by d.device_id limit 1
+    </select>
+    <update id="incrementReceiveCount">
+        update thunder_device set receive_count=coalesce(receive_count,0)+1, update_time=now()
+        where device_id=#{deviceId}
+    </update>
+    <update id="updateHeartbeat">
+        update thunder_device set online_status='1',
+          running_status=case when running_status='COMMUNICATION_LOST' then 'NORMAL' else running_status end,
+          last_heartbeat_time=now(),last_data_time=now(),update_time=now() where device_id=#{deviceId}
+    </update>
+    <update id="updateOnlineState">
+        update thunder_device set online_status=#{onlineStatus},running_status=#{runningStatus},update_time=now()
+        where device_id=#{deviceId}
+    </update>
+    <update id="markHeartbeatTimeoutOffline">
+        update thunder_device set online_status='0',running_status='COMMUNICATION_LOST',update_time=now()
+        where status='0' and online_status='1'
+          and (last_heartbeat_time is null or last_heartbeat_time &lt; date_sub(now(),interval #{timeoutSeconds} second))
+    </update>
+    <select id="countDevices" resultType="int">select count(*) from thunder_device where status='0'</select>
+    <select id="countOnlineDevices" resultType="int">select count(*) from thunder_device where status='0' and online_status='1'</select>
+    <select id="countFaultDevices" resultType="int">
+        select count(*) from thunder_device where status='0' and running_status in ('FAULT','COMMUNICATION_LOST')
+    </select>
+</mapper>

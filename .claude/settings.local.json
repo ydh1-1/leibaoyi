@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(java *)",
+      "PowerShell(redis-cli *)",
+      "PowerShell(mvn *)",
+      "PowerShell(npm *)",
+      "PowerShell(mysqladmin ping *)",
+      "PowerShell($mysqlDir = Get-ChildItem -Path \"C:\\\\Program Files\\\\MySQL\" -Directory | Select-Object -First 1; if \\($mysqlDir\\) { $mysqlBin = Join-Path $mysqlDir.FullName \"bin\"; $mysqlExe = Join-Path $mysqlBin \"mysql.exe\"; echo \"Found: $mysqlExe\"; & $mysqlExe -u root -py1324962160 -e \"SHOW DATABASES;\" 2>&1 })",
+      "PowerShell($response = Invoke-WebRequest -Uri \"http://localhost:8080/captchaImage\" -UseBasicParsing -TimeoutSec 5; echo \"Backend \\(8080\\): $\\($response.StatusCode\\)\"; $response2 = Invoke-WebRequest -Uri \"http://localhost:80/\" -UseBasicParsing -TimeoutSec 5; echo \"Frontend \\(80\\): $\\($response2.StatusCode\\)\")"
+    ]
+  }
+}

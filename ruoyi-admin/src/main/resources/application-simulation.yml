@@ -1,0 +1,13 @@
+# 显式启用的演示环境；不得与生产 Profile 同时使用。
+spring:
+  config:
+    import: classpath:application-druid.yml
+
+thunder:
+  simulation:
+    enabled: true
+    auto-cycle: true
+
+security:
+  web:
+    expose-swagger: true

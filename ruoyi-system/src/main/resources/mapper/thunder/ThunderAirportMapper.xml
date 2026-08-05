@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderAirportMapper">
+    <resultMap id="AirportResult" type="ThunderAirport">
+        <id property="airportId" column="airport_id"/>
+        <result property="airportCode" column="airport_code"/>
+        <result property="airportName" column="airport_name"/>
+        <result property="longitude" column="longitude"/>
+        <result property="latitude" column="latitude"/>
+        <result property="address" column="address"/>
+        <result property="status" column="status"/>
+        <result property="remark" column="remark"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <sql id="airportColumns">
+        select airport_id, airport_code, airport_name, longitude, latitude, address, status, remark,
+               create_by, create_time, update_by, update_time from thunder_airport
+    </sql>
+    <select id="selectThunderAirportById" resultMap="AirportResult">
+        <include refid="airportColumns"/> where airport_id=#{airportId}
+    </select>
+    <select id="selectThunderAirportList" parameterType="ThunderAirport" resultMap="AirportResult">
+        <include refid="airportColumns"/>
+        <where>
+            <if test="airportCode != null and airportCode != ''">and airport_code like concat('%',#{airportCode},'%')</if>
+            <if test="airportName != null and airportName != ''">and airport_name like concat('%',#{airportName},'%')</if>
+            <if test="status != null and status != ''">and status=#{status}</if>
+        </where>
+        order by airport_code
+    </select>
+    <insert id="insertThunderAirport" parameterType="ThunderAirport" useGeneratedKeys="true" keyProperty="airportId">
+        insert into thunder_airport(airport_code,airport_name,longitude,latitude,address,status,remark,create_by,create_time)
+        values(#{airportCode},#{airportName},#{longitude},#{latitude},#{address},#{status},#{remark},#{createBy},now())
+    </insert>
+    <update id="updateThunderAirport" parameterType="ThunderAirport">
+        update thunder_airport
+        <set>
+            <if test="airportCode != null">airport_code=#{airportCode},</if>
+            <if test="airportName != null">airport_name=#{airportName},</if>
+            longitude=#{longitude}, latitude=#{latitude},
+            <if test="address != null">address=#{address},</if>
+            <if test="status != null">status=#{status},</if>
+            remark=#{remark}, update_by=#{updateBy}, update_time=now()
+        </set>
+        where airport_id=#{airportId}
+    </update>
+    <delete id="deleteThunderAirportById">
+        delete from thunder_airport where airport_id=#{airportId}
+    </delete>
+</mapper>

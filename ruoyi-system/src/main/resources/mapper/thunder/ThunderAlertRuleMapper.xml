@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderAlertRuleMapper">
+    <resultMap id="RuleResult" type="ThunderAlertRule">
+        <id property="ruleId" column="rule_id"/>
+        <result property="ruleName" column="rule_name"/>
+        <result property="alarmLevel" column="alarm_level"/>
+        <result property="innerDistance" column="inner_distance"/>
+        <result property="outerDistance" column="outer_distance"/>
+        <result property="strikeCountThreshold" column="strike_count_threshold"/>
+        <result property="statisticsWindowSeconds" column="statistics_window_seconds"/>
+        <result property="electricFieldThreshold" column="electric_field_threshold"/>
+        <result property="electricFieldRateThreshold" column="electric_field_rate_threshold"/>
+        <result property="fieldClearRatio" column="field_clear_ratio"/>
+        <result property="triggerConsecutiveSamples" column="trigger_consecutive_samples"/>
+        <result property="clearConsecutiveSamples" column="clear_consecutive_samples"/>
+        <result property="ruleVersion" column="rule_version"/>
+        <result property="allClearMinutes" column="all_clear_minutes"/>
+        <result property="includeCloudLightning" column="include_cloud_lightning"/>
+        <result property="enabled" column="enabled"/>
+        <result property="levelName" column="level_name"/>
+        <result property="levelColor" column="level_color"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="remark" column="remark"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <sql id="ruleColumns">
+        select rule_id,rule_name,alarm_level,inner_distance,outer_distance,strike_count_threshold,
+          statistics_window_seconds,electric_field_threshold,electric_field_rate_threshold,field_clear_ratio,
+          trigger_consecutive_samples,clear_consecutive_samples,rule_version,all_clear_minutes,
+          include_cloud_lightning,enabled,level_name,level_color,sort_order,remark,create_time,update_time
+        from thunder_alert_rule
+    </sql>
+    <select id="selectThunderAlertRuleById" resultMap="RuleResult"><include refid="ruleColumns"/> where rule_id=#{ruleId}</select>
+    <select id="selectThunderAlertRuleList" parameterType="ThunderAlertRule" resultMap="RuleResult">
+        <include refid="ruleColumns"/>
+        <where>
+            <if test="ruleName != null and ruleName != ''">and rule_name like concat('%',#{ruleName},'%')</if>
+            <if test="alarmLevel != null">and alarm_level=#{alarmLevel}</if>
+            <if test="enabled != null and enabled != ''">and enabled=#{enabled}</if>
+        </where>
+        order by sort_order,alarm_level
+    </select>
+    <select id="selectEnabledRules" resultMap="RuleResult">
+        <include refid="ruleColumns"/> where enabled='1' order by alarm_level
+    </select>
+    <select id="selectEnabledRulesIncludeDisabled" resultMap="RuleResult">
+        <include refid="ruleColumns"/> order by sort_order,alarm_level
+    </select>
+    <insert id="insertThunderAlertRule" parameterType="ThunderAlertRule" useGeneratedKeys="true" keyProperty="ruleId">
+        insert into thunder_alert_rule(rule_name,alarm_level,inner_distance,outer_distance,strike_count_threshold,
+          statistics_window_seconds,electric_field_threshold,electric_field_rate_threshold,field_clear_ratio,
+          trigger_consecutive_samples,clear_consecutive_samples,rule_version,all_clear_minutes,
+          include_cloud_lightning,enabled,level_name,level_color,sort_order,remark,create_time)
+        values(#{ruleName},#{alarmLevel},#{innerDistance},#{outerDistance},#{strikeCountThreshold},
+          #{statisticsWindowSeconds},#{electricFieldThreshold},#{electricFieldRateThreshold},#{fieldClearRatio},
+          #{triggerConsecutiveSamples},#{clearConsecutiveSamples},coalesce(#{ruleVersion},1),#{allClearMinutes},
+          #{includeCloudLightning},#{enabled},#{levelName},#{levelColor},#{sortOrder},#{remark},now())
+    </insert>
+    <update id="updateThunderAlertRule" parameterType="ThunderAlertRule">
+        update thunder_alert_rule set rule_name=#{ruleName},alarm_level=#{alarmLevel},
+          inner_distance=#{innerDistance},outer_distance=#{outerDistance},
+          strike_count_threshold=#{strikeCountThreshold},statistics_window_seconds=#{statisticsWindowSeconds},
+          electric_field_threshold=#{electricFieldThreshold},
+          electric_field_rate_threshold=#{electricFieldRateThreshold},
+          field_clear_ratio=#{fieldClearRatio},trigger_consecutive_samples=#{triggerConsecutiveSamples},
+          clear_consecutive_samples=#{clearConsecutiveSamples},rule_version=rule_version+1,
+          all_clear_minutes=#{allClearMinutes},include_cloud_lightning=#{includeCloudLightning},enabled=#{enabled},
+          level_name=#{levelName},level_color=#{levelColor},sort_order=#{sortOrder},remark=#{remark},update_time=now()
+        where rule_id=#{ruleId}
+    </update>
+</mapper>

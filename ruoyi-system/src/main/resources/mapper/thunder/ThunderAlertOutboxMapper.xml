@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderAlertOutboxMapper">
+    <resultMap id="OutboxResult" type="ThunderAlertOutbox">
+        <id property="outboxId" column="outbox_id"/>
+        <result property="alertId" column="alert_id"/>
+        <result property="eventAction" column="event_action"/>
+        <result property="payloadJson" column="payload_json"/>
+        <result property="deliveryStatus" column="delivery_status"/>
+        <result property="attemptCount" column="attempt_count"/>
+        <result property="nextAttemptTime" column="next_attempt_time"/>
+        <result property="lockedBy" column="locked_by"/>
+        <result property="lockedAt" column="locked_at"/>
+        <result property="lastError" column="last_error"/>
+        <result property="createTime" column="create_time"/>
+        <result property="deliveredTime" column="delivered_time"/>
+    </resultMap>
+    <insert id="insert" parameterType="ThunderAlertOutbox" useGeneratedKeys="true" keyProperty="outboxId">
+        insert ignore into thunder_alert_outbox(alert_id,event_action,payload_json,delivery_status,
+          attempt_count,next_attempt_time,create_time)
+        values(#{alertId},#{eventAction},#{payloadJson},'PENDING',0,now(),now())
+    </insert>
+    <select id="selectReady" resultMap="OutboxResult">
+        select outbox_id,alert_id,event_action,payload_json,delivery_status,attempt_count,
+          next_attempt_time,locked_by,locked_at,last_error,create_time,delivered_time
+        from thunder_alert_outbox
+        where delivery_status in ('PENDING','RETRY') and next_attempt_time &lt;= now()
+        order by outbox_id limit #{limit}
+    </select>
+    <update id="claim">
+        update thunder_alert_outbox set delivery_status='PROCESSING',locked_by=#{workerId},locked_at=now()
+        where outbox_id=#{outboxId} and delivery_status in ('PENDING','RETRY') and next_attempt_time &lt;= now()
+    </update>
+    <update id="markDelivered">
+        update thunder_alert_outbox set delivery_status='DELIVERED',delivered_time=now(),locked_by=null,locked_at=null
+        where outbox_id=#{outboxId} and delivery_status='PROCESSING' and locked_by=#{workerId}
+    </update>
+    <update id="scheduleRetry">
+        update thunder_alert_outbox set delivery_status=#{nextStatus},
+          attempt_count=attempt_count+1,next_attempt_time=#{nextAttemptTime},last_error=#{lastError},
+          locked_by=null,locked_at=null
+        where outbox_id=#{outboxId} and delivery_status='PROCESSING' and locked_by=#{workerId}
+    </update>
+    <update id="recoverStale">
+        update thunder_alert_outbox
+        set delivery_status=case when attempt_count+1 &gt;= #{maxAttempts} then 'DEAD' else 'RETRY' end,
+          attempt_count=attempt_count+1,locked_by=null,locked_at=null,next_attempt_time=now(),
+          last_error='投递进程超时后自动恢复'
+        where delivery_status='PROCESSING' and locked_at &lt; date_sub(now(),interval #{staleSeconds} second)
+    </update>
+    <select id="selectList" parameterType="ThunderAlertOutbox" resultMap="OutboxResult">
+        select outbox_id,alert_id,event_action,payload_json,delivery_status,attempt_count,
+          next_attempt_time,locked_by,locked_at,last_error,create_time,delivered_time
+        from thunder_alert_outbox
+        <where>
+            <if test="outboxId != null">and outbox_id=#{outboxId}</if>
+            <if test="alertId != null">and alert_id=#{alertId}</if>
+            <if test="eventAction != null and eventAction != ''">and event_action=#{eventAction}</if>
+            <if test="deliveryStatus != null and deliveryStatus != ''">and delivery_status=#{deliveryStatus}</if>
+        </where>
+        order by outbox_id desc
+    </select>
+    <update id="retryDead">
+        update thunder_alert_outbox set delivery_status='RETRY',attempt_count=0,next_attempt_time=now(),
+          locked_by=null,locked_at=null
+        where outbox_id=#{outboxId} and delivery_status='DEAD'
+    </update>
+    <select id="countByStatus" resultType="int">
+        select count(*) from thunder_alert_outbox where delivery_status=#{deliveryStatus}
+    </select>
+</mapper>

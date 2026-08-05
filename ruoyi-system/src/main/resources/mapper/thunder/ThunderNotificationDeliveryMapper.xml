@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderNotificationDeliveryMapper">
+    <insert id="insertProcessing">
+        insert ignore into thunder_notification_delivery(outbox_id,channel_code,delivery_status,attempt_count,create_time)
+        values(#{outboxId},#{channelCode},'PROCESSING',1,now())
+    </insert>
+    <update id="markSucceeded">
+        update thunder_notification_delivery set delivery_status='SUCCEEDED',delivered_time=now(),update_time=now()
+        where outbox_id=#{outboxId} and channel_code=#{channelCode}
+    </update>
+</mapper>

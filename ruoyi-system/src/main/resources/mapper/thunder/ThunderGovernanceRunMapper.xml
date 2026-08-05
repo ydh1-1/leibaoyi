@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderGovernanceRunMapper">
+    <resultMap id="GovernanceRunResult" type="ThunderGovernanceRun">
+        <id property="runId" column="run_id"/>
+        <result property="runCode" column="run_code"/>
+        <result property="triggerType" column="trigger_type"/>
+        <result property="requestedBy" column="requested_by"/>
+        <result property="observationBefore" column="observation_before"/>
+        <result property="eventBefore" column="event_before"/>
+        <result property="alertBefore" column="alert_before"/>
+        <result property="observationPreviewCount" column="observation_preview_count"/>
+        <result property="eventPreviewCount" column="event_preview_count"/>
+        <result property="alertPreviewCount" column="alert_preview_count"/>
+        <result property="observationDeletedCount" column="observation_deleted_count"/>
+        <result property="eventDeletedCount" column="event_deleted_count"/>
+        <result property="alertDeletedCount" column="alert_deleted_count"/>
+        <result property="runStatus" column="run_status"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="startTime" column="start_time"/>
+        <result property="finishTime" column="finish_time"/>
+    </resultMap>
+    <insert id="insertRun" parameterType="ThunderGovernanceRun" useGeneratedKeys="true" keyProperty="runId">
+        insert into thunder_governance_run(
+          run_code,trigger_type,requested_by,observation_before,event_before,alert_before,
+          observation_preview_count,event_preview_count,alert_preview_count,
+          observation_deleted_count,event_deleted_count,alert_deleted_count,
+          run_status,start_time)
+        values(#{runCode},#{triggerType},#{requestedBy},#{observationBefore},#{eventBefore},#{alertBefore},
+          #{observationPreviewCount},#{eventPreviewCount},#{alertPreviewCount},0,0,0,'RUNNING',now(3))
+    </insert>
+    <update id="incrementObservationDeleted">
+        update thunder_governance_run
+        set observation_deleted_count=observation_deleted_count+#{rows},update_time=now(3)
+        where run_id=#{runId} and run_status='RUNNING'
+    </update>
+    <update id="incrementEventDeleted">
+        update thunder_governance_run
+        set event_deleted_count=event_deleted_count+#{rows},update_time=now(3)
+        where run_id=#{runId} and run_status='RUNNING'
+    </update>
+    <update id="incrementAlertDeleted">
+        update thunder_governance_run
+        set alert_deleted_count=alert_deleted_count+#{rows},update_time=now(3)
+        where run_id=#{runId} and run_status='RUNNING'
+    </update>
+    <update id="markSucceeded" parameterType="ThunderGovernanceRun">
+        update thunder_governance_run
+        set observation_deleted_count=#{observationDeletedCount},
+            event_deleted_count=#{eventDeletedCount},alert_deleted_count=#{alertDeletedCount},
+            run_status='SUCCEEDED',finish_time=now(3),update_time=now(3)
+        where run_id=#{runId} and run_status='RUNNING'
+    </update>
+    <update id="markFailed" parameterType="ThunderGovernanceRun">
+        update thunder_governance_run
+        set observation_deleted_count=#{observationDeletedCount},
+            event_deleted_count=#{eventDeletedCount},alert_deleted_count=#{alertDeletedCount},
+            run_status='FAILED',error_message=#{errorMessage},finish_time=now(3),update_time=now(3)
+        where run_id=#{runId} and run_status='RUNNING'
+    </update>
+    <select id="selectRuns" parameterType="ThunderGovernanceRun" resultMap="GovernanceRunResult">
+        select run_id,run_code,trigger_type,requested_by,observation_before,event_before,alert_before,
+               observation_preview_count,event_preview_count,alert_preview_count,
+               observation_deleted_count,event_deleted_count,alert_deleted_count,
+               run_status,error_message,start_time,finish_time
+        from thunder_governance_run
+        <where>
+            <if test="runCode != null and runCode != ''">and run_code=#{runCode}</if>
+            <if test="triggerType != null and triggerType != ''">and trigger_type=#{triggerType}</if>
+            <if test="requestedBy != null">and requested_by=#{requestedBy}</if>
+            <if test="runStatus != null and runStatus != ''">and run_status=#{runStatus}</if>
+        </where>
+        order by run_id desc
+    </select>
+</mapper>

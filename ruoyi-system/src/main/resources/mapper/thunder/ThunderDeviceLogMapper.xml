@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderDeviceLogMapper">
+    <resultMap id="DeviceLogResult" type="ThunderDeviceLog">
+        <id property="logId" column="log_id"/>
+        <result property="deviceId" column="device_id"/>
+        <result property="logType" column="log_type"/>
+        <result property="logLevel" column="log_level"/>
+        <result property="logContent" column="log_content"/>
+        <result property="eventTime" column="event_time"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+    <sql id="deviceLogColumns">
+        select log_id, device_id, log_type, log_level, log_content, event_time, create_time from thunder_device_log
+    </sql>
+    <select id="selectThunderDeviceLogById" resultMap="DeviceLogResult">
+        <include refid="deviceLogColumns"/> where log_id=#{logId}
+    </select>
+    <select id="selectThunderDeviceLogList" parameterType="ThunderDeviceLog" resultMap="DeviceLogResult">
+        <include refid="deviceLogColumns"/>
+        <where>
+            <if test="deviceId != null">and device_id=#{deviceId}</if>
+            <if test="logType != null and logType != ''">and log_type=#{logType}</if>
+        </where>
+        order by event_time desc
+    </select>
+    <select id="selectByDevice" resultMap="DeviceLogResult">
+        <include refid="deviceLogColumns"/>
+        where device_id=#{deviceId} order by event_time desc limit #{limit}
+    </select>
+    <insert id="insertThunderDeviceLog" parameterType="ThunderDeviceLog" useGeneratedKeys="true" keyProperty="logId">
+        insert into thunder_device_log(device_id,log_type,log_level,log_content,event_time,create_time)
+        values(#{deviceId},#{logType},#{logLevel},#{logContent},#{eventTime},now())
+    </insert>
+    <delete id="deleteThunderDeviceLogById">
+        delete from thunder_device_log where log_id=#{logId}
+    </delete>
+</mapper>

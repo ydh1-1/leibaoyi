@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderStationMapper">
+    <resultMap id="StationResult" type="ThunderStation">
+        <id property="stationId" column="station_id"/>
+        <result property="stationCode" column="station_code"/>
+        <result property="stationName" column="station_name"/>
+        <result property="airportId" column="airport_id"/>
+        <result property="longitude" column="longitude"/>
+        <result property="latitude" column="latitude"/>
+        <result property="address" column="address"/>
+        <result property="status" column="status"/>
+        <result property="remark" column="remark"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <sql id="stationColumns">
+        select station_id, station_code, station_name, airport_id, longitude, latitude, address, status, remark,
+               create_by, create_time, update_by, update_time from thunder_station
+    </sql>
+    <select id="selectThunderStationById" resultMap="StationResult">
+        <include refid="stationColumns"/> where station_id=#{stationId}
+    </select>
+    <select id="selectThunderStationList" parameterType="ThunderStation" resultMap="StationResult">
+        <include refid="stationColumns"/>
+        <where>
+            <if test="stationCode != null and stationCode != ''">and station_code like concat('%',#{stationCode},'%')</if>
+            <if test="stationName != null and stationName != ''">and station_name like concat('%',#{stationName},'%')</if>
+            <if test="status != null and status != ''">and status=#{status}</if>
+        </where>
+        order by station_code
+    </select>
+    <insert id="insertThunderStation" parameterType="ThunderStation" useGeneratedKeys="true" keyProperty="stationId">
+        insert into thunder_station(station_code,station_name,airport_id,longitude,latitude,address,status,remark,create_by,create_time)
+        values(#{stationCode},#{stationName},#{airportId},#{longitude},#{latitude},#{address},#{status},#{remark},#{createBy},now())
+    </insert>
+    <update id="updateThunderStation" parameterType="ThunderStation">
+        update thunder_station
+        <set>
+            <if test="stationCode != null">station_code=#{stationCode},</if>
+            <if test="stationName != null">station_name=#{stationName},</if>
+            <if test="airportId != null">airport_id=#{airportId},</if>
+            longitude=#{longitude}, latitude=#{latitude},
+            <if test="address != null">address=#{address},</if>
+            <if test="status != null">status=#{status},</if>
+            remark=#{remark}, update_by=#{updateBy}, update_time=now()
+        </set>
+        where station_id=#{stationId}
+    </update>
+    <select id="countStationDependencies" resultType="int">
+        select
+          (select count(*) from thunder_device where station_id=#{stationId}) +
+          (select count(*) from thunder_lightning_event where station_id=#{stationId}) +
+          (select count(*) from thunder_observation where station_id=#{stationId}) +
+          (select count(*) from thunder_alert where station_id=#{stationId})
+    </select>
+    <delete id="deleteThunderStationById">
+        delete from thunder_station
+        where station_id=#{stationId}
+          and not exists (select 1 from thunder_device where station_id=#{stationId})
+          and not exists (select 1 from thunder_lightning_event where station_id=#{stationId})
+          and not exists (select 1 from thunder_observation where station_id=#{stationId})
+          and not exists (select 1 from thunder_alert where station_id=#{stationId})
+    </delete>
+    <select id="countEnabledStations" resultType="int">
+        select count(*) from thunder_station where status='0'
+    </select>
+    <select id="selectEnabledByAirport" resultMap="StationResult">
+        <include refid="stationColumns"/>
+        where airport_id=#{airportId} and status='0' order by station_code
+    </select>
+</mapper>

@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.ThunderAlertMapper">
+    <resultMap id="AlertResult" type="ThunderAlert">
+        <id property="alertId" column="alert_id"/>
+        <result property="alertCode" column="alert_code"/>
+        <result property="stationId" column="station_id"/>
+        <result property="stationName" column="station_name"/>
+        <result property="deviceId" column="device_id"/>
+        <result property="deviceName" column="device_name"/>
+        <result property="ruleId" column="rule_id"/>
+        <result property="alarmLevel" column="alarm_level"/>
+        <result property="levelName" column="level_name"/>
+        <result property="levelColor" column="level_color"/>
+        <result property="alarmType" column="alarm_type"/>
+        <result property="alarmContent" column="alarm_content"/>
+        <result property="latestDistance" column="latest_distance"/>
+        <result property="latestDirection" column="latest_direction"/>
+        <result property="disposeStatus" column="dispose_status"/>
+        <result property="disposeContent" column="dispose_content"/>
+        <result property="disposeUserName" column="dispose_user_name"/>
+        <result property="disposeTime" column="dispose_time"/>
+        <result property="releaseType" column="release_type"/>
+        <result property="ruleVersion" column="rule_version"/>
+        <result property="ruleSnapshotJson" column="rule_snapshot_json"/>
+        <result property="evidenceJson" column="evidence_json"/>
+        <result property="lockVersion" column="lock_version"/>
+        <result property="alertStatus" column="alert_status"/>
+        <result property="firstEventTime" column="first_event_time"/>
+        <result property="activeTime" column="active_time"/>
+        <result property="lastEventTime" column="last_event_time"/>
+        <result property="acknowledgeTime" column="acknowledge_time"/>
+        <result property="acknowledgeUser" column="acknowledge_user"/>
+        <result property="clearTime" column="clear_time"/>
+        <result property="handleRemark" column="handle_remark"/>
+        <result property="durationSeconds" column="duration_seconds"/>
+        <result property="allClearRemainingSeconds" column="all_clear_remaining_seconds"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <sql id="alertColumns">
+        select a.alert_id,a.alert_code,a.station_id,s.station_name,a.device_id,d.device_name,a.rule_id,
+          a.alarm_level,coalesce(r.level_name,case when a.alarm_level=4 then '危险' else '设备' end) level_name,
+          coalesce(r.level_color,case when a.alarm_level=4 then '#B71C1C' else '#F56C6C' end) level_color,
+          a.alarm_type,a.alarm_content,a.latest_distance,a.latest_direction,
+          a.dispose_status,a.dispose_content,a.dispose_user_name,a.dispose_time,a.release_type,
+          a.rule_version,a.rule_snapshot_json,a.evidence_json,a.lock_version,
+          a.alert_status,a.first_event_time,a.active_time,a.last_event_time,
+          a.acknowledge_time,a.acknowledge_user,a.clear_time,a.handle_remark,a.create_time,a.update_time,
+          timestampdiff(second,a.active_time,coalesce(a.clear_time,now())) duration_seconds,
+          greatest(0,coalesce(r.all_clear_minutes,1)*60-timestampdiff(second,a.last_event_time,now())) all_clear_remaining_seconds
+        from thunder_alert a
+        left join thunder_station s on s.station_id=a.station_id
+        left join thunder_device d on d.device_id=a.device_id
+        left join thunder_alert_rule r on r.rule_id=a.rule_id
+    </sql>
+    <select id="selectThunderAlertById" resultMap="AlertResult"><include refid="alertColumns"/> where a.alert_id=#{alertId}</select>
+    <select id="selectThunderAlertList" parameterType="ThunderAlert" resultMap="AlertResult">
+        <include refid="alertColumns"/>
+        <where>
+            <if test="stationId != null">and a.station_id=#{stationId}</if>
+            <if test="deviceId != null">and a.device_id=#{deviceId}</if>
+            <if test="alarmLevel != null">and a.alarm_level=#{alarmLevel}</if>
+            <if test="alarmType != null and alarmType != ''">and a.alarm_type=#{alarmType}</if>
+            <if test="alertStatus != null and alertStatus != ''">and a.alert_status=#{alertStatus}</if>
+            <if test="beginTime != null and beginTime != ''">and a.first_event_time &gt;= #{beginTime}</if>
+            <if test="endTime != null and endTime != ''">and a.first_event_time &lt;= #{endTime}</if>
+        </where>
+        order by a.first_event_time desc
+    </select>
+    <select id="selectActiveAlerts" resultMap="AlertResult">
+        <include refid="alertColumns"/> where a.alert_status in ('ACTIVE','ACKNOWLEDGED')
+        order by a.alarm_level desc,a.active_time
+    </select>
+    <select id="selectActiveAlertsByStation" resultMap="AlertResult">
+        <include refid="alertColumns"/> where a.station_id=#{stationId}
+          and a.alert_status in ('ACTIVE','ACKNOWLEDGED') order by a.alarm_level desc
+    </select>
+    <select id="selectOpenByStationRule" resultMap="AlertResult">
+        <include refid="alertColumns"/> where a.station_id=#{stationId} and a.rule_id=#{ruleId}
+          and a.alert_status in ('ACTIVE','ACKNOWLEDGED') limit 1
+    </select>
+    <select id="selectOpenWeatherAlertByDevice" resultMap="AlertResult">
+        <include refid="alertColumns"/>
+        where a.device_id=#{deviceId}
+          and a.alert_status in ('ACTIVE','ACKNOWLEDGED')
+          and a.alarm_type not in ('DEVICE_OFFLINE','DEVICE_FAULT')
+        order by a.alarm_level desc,a.active_time
+        limit 1
+    </select>
+    <select id="selectOpenDeviceAlert" resultMap="AlertResult">
+        <include refid="alertColumns"/> where a.device_id=#{deviceId} and a.alarm_type=#{alarmType}
+          and a.alert_status in ('ACTIVE','ACKNOWLEDGED') limit 1
+    </select>
+    <insert id="insertThunderAlert" parameterType="ThunderAlert" useGeneratedKeys="true" keyProperty="alertId">
+        insert ignore into thunder_alert(alert_code,station_id,device_id,rule_id,alarm_level,alarm_type,alarm_content,
+          latest_distance,latest_direction,dispose_status,dispose_content,dispose_user_name,dispose_time,release_type,
+          rule_version,rule_snapshot_json,evidence_json,lock_version,alert_status,first_event_time,active_time,last_event_time,create_time)
+        values(#{alertCode},#{stationId},#{deviceId},#{ruleId},#{alarmLevel},#{alarmType},#{alarmContent},
+          #{latestDistance},#{latestDirection},#{disposeStatus},#{disposeContent},#{disposeUserName},#{disposeTime},#{releaseType},
+          #{ruleVersion},#{ruleSnapshotJson},#{evidenceJson},0,#{alertStatus},#{firstEventTime},#{activeTime},#{lastEventTime},now())
+    </insert>
+    <update id="touchThunderAlert" parameterType="ThunderAlert">
+        update thunder_alert set last_event_time=#{lastEventTime},alarm_content=#{alarmContent},
+          evidence_json=#{evidenceJson},lock_version=lock_version+1,update_time=now()
+        where alert_id=#{alertId} and alert_status in ('ACTIVE','ACKNOWLEDGED')
+          and lock_version=#{lockVersion}
+    </update>
+    <update id="acknowledgeThunderAlert" parameterType="ThunderAlert">
+        update thunder_alert set alert_status='ACKNOWLEDGED',acknowledge_time=now(),
+          acknowledge_user=#{acknowledgeUser},handle_remark=#{handleRemark},lock_version=lock_version+1,update_time=now()
+        where alert_id=#{alertId} and alert_status='ACTIVE' and lock_version=#{lockVersion}
+    </update>
+    <update id="clearThunderAlert" parameterType="ThunderAlert">
+        update thunder_alert set alert_status='CLEARED',clear_time=#{clearTime},handle_remark=#{handleRemark},
+          lock_version=lock_version+1,update_time=now()
+        where alert_id=#{alertId} and alert_status in ('ACTIVE','ACKNOWLEDGED')
+          and lock_version=#{lockVersion}
+    </update>
+    <select id="selectRecoveredDeviceAlerts" resultMap="AlertResult">
+        <include refid="alertColumns"/>
+        inner join thunder_device recovered_device on recovered_device.device_id=a.device_id
+        where a.alert_status in ('ACTIVE','ACKNOWLEDGED') and
+          ((a.alarm_type='DEVICE_OFFLINE' and recovered_device.online_status='1')
+            or (a.alarm_type='DEVICE_FAULT' and recovered_device.running_status='NORMAL'))
+    </select>
+    <select id="countActiveAlerts" resultType="int">
+        select count(*) from thunder_alert where alert_status in ('ACTIVE','ACKNOWLEDGED')
+    </select>
+    <select id="selectHighestAlarmLevel" resultType="java.lang.Integer">
+        select coalesce(max(alarm_level),0) from thunder_alert where alert_status in ('ACTIVE','ACKNOWLEDGED')
+    </select>
+    <select id="selectGovernanceBoundary" resultType="ThunderGovernanceBoundary">
+        select count(*) as rowCount, max(alert_id) as maxId
+        from thunder_alert where alert_status='CLEARED' and clear_time &lt; #{keepBefore}
+    </select>
+    <delete id="deleteGovernanceBatch">
+        delete from thunder_alert
+        where alert_status='CLEARED' and clear_time &lt; #{keepBefore} and alert_id &lt;= #{maxId}
+        order by alert_id limit #{batchSize}
+    </delete>
+    <select id="selectDailyAlertStats" resultType="java.util.Map">
+        select date(first_event_time) as statDate, count(*) as alertCount
+        from thunder_alert
+        where first_event_time &gt;= #{beginTime} and first_event_time &lt;= #{endTime}
+        <if test="stationId != null">and station_id=#{stationId}</if>
+        group by date(first_event_time)
+        order by statDate
+    </select>
+</mapper>
