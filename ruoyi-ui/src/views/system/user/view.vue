@@ -12,8 +12,8 @@
         </el-col>
         <el-col :span="12">
           <div class="info-item">
-            <label class="info-label">归属部门：</label>
-            <span class="info-value plaintext">{{ (info.dept && info.dept.deptName) }}</span>
+            <label class="info-label">邮箱：</label>
+            <span class="info-value plaintext">{{ info.email }}</span>
           </div>
         </el-col>
       </el-row>
@@ -26,18 +26,12 @@
         </el-col>
         <el-col :span="12">
           <div class="info-item">
-            <label class="info-label">邮箱：</label>
-            <span class="info-value plaintext">{{ info.email }}</span>
-          </div>
-        </el-col>
-      </el-row>
-      <el-row :gutter="20" class="mb8">
-        <el-col :span="12">
-          <div class="info-item">
             <label class="info-label">登录账号：</label>
             <span class="info-value plaintext">{{ info.userName }}</span>
           </div>
         </el-col>
+      </el-row>
+      <el-row :gutter="20" class="mb8">
         <el-col :span="12">
           <div class="info-item">
             <label class="info-label">用户状态：</label>
@@ -46,24 +40,22 @@
             </span>
           </div>
         </el-col>
-      </el-row>
-      <el-row :gutter="20" class="mb8">
         <el-col :span="12">
           <div class="info-item">
             <label class="info-label">岗位：</label>
             <span class="info-value plaintext">{{ postNames || '无岗位' }}</span>
           </div>
         </el-col>
+      </el-row>
+      <el-row :gutter="20" class="mb8">
         <el-col :span="12">
           <div class="info-item">
             <label class="info-label">用户性别：</label>
             <span class="info-value plaintext">{{ sexLabel }}</span>
           </div>
         </el-col>
-      </el-row>
-      <el-row :gutter="20" class="mb8">
-        <el-col :span="24">
-          <div class="info-item full-width">
+        <el-col :span="12">
+          <div class="info-item">
             <label class="info-label">角色：</label>
             <span class="info-value plaintext">{{ roleNames || '无角色' }}</span>
           </div>

@@ -60,3 +60,6 @@ docs/sql/
 .tools/
 *.local.properties
 *.pid
+# 本地数据库备份与含敏感凭据的启动脚本（不提交）
+bin/*.sql
+bin/start-backend-dev.*

@@ -54,7 +54,7 @@
           <div class="summary-item"><span>一分钟雷击</span><b>{{ selectedObservation.strikeCount1min || 0 }} 次</b></div>
           <div class="summary-item"><span>电场强度</span><b>{{ selectedObservation.electricField == null ? '--' : selectedObservation.electricField }}</b></div>
         </div>
-        <div class="chart-wrap">
+        <div class="chart-wrap" v-loading="situationLoading">
           <div class="chart-legend">
             <span>北京昌平区</span>
             <span><i class="dot station-dot" />监测站</span>
@@ -66,6 +66,10 @@
             <span><i class="ring notice-ring" />30 km 提示圈</span>
           </div>
           <div ref="situationChart" class="situation-chart" />
+          <div v-if="situationMessage" class="chart-empty" :class="{ 'is-error': requestFailed && !stationStates.length }">
+            <i :class="requestFailed && !stationStates.length ? 'el-icon-warning-outline' : 'el-icon-info'" />
+            <span>{{ situationMessage }}</span>
+          </div>
         </div>
       </div>
       <div class="panel alerts-panel">
@@ -137,6 +141,7 @@ export default {
       situationChart: null,
       trendChart: null,
       requestFailed: false,
+      situationLoading: true,
       socket: null,
       socketConnected: false,
       socketConnecting: false,
@@ -170,6 +175,12 @@ export default {
     },
     currentEvent() {
       return this.events.length ? this.events[0] : null
+    },
+    situationMessage() {
+      if (this.requestFailed && !this.stationStates.length) return '实时数据加载失败'
+      if (!this.stationStates.length) return '暂无监测站数据'
+      if (!this.events.length) return '最近 10 分钟暂无雷击事件'
+      return ''
     }
   },
   mounted() {
@@ -311,8 +322,25 @@ export default {
         await this.loadStationData()
         this.requestFailed = false
       } catch (e) {
-        if (!this.requestFailed) this.$message.warning('实时接口暂时不可用，已保留上次成功数据')
+        let hint
+        if (e instanceof Error) {
+          const status = (e.response && e.response.status) || 0
+          const code = (e.response && e.response.data && e.response.data.code) || 0
+          const msg = e.message || ''
+          if (status === 502 || code === 502 || /Network|timeout|超时|连接异常/.test(msg)) {
+            hint = '后端服务不可用，请稍后重试'
+          } else {
+            hint = '实时数据加载失败'
+          }
+        } else {
+          // request.js 已对非200业务码（如403无权限）弹出精确 Notification，这里只做次级提示
+          hint = '当前账号无权限访问雷暴数据'
+        }
+        if (this.stationStates.length || this.events.length) hint += '，已保留上次成功数据'
+        if (!this.requestFailed) this.$message.warning(hint)
         this.requestFailed = true
+      } finally {
+        this.situationLoading = false
       }
     },
     async loadStationData() {
@@ -600,6 +628,23 @@ export default {
 .attention-ring { border-color: #e6a23c; }
 .notice-ring { border-color: #409eff; }
 .situation-chart { height: 434px; background: linear-gradient(180deg, #071a2b, #0b2742); }
+.chart-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #9fb8ce;
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+.chart-empty i { font-size: 30px; opacity: .85; }
+.chart-empty.is-error { color: #f56c6c; }
 .alerts-panel { height: 556px; overflow: auto; }
 .alert-card { margin: 10px; padding: 10px; border-left: 4px solid; background: #fafafa; }
 .alert-head, .alert-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }

@@ -15,3 +15,9 @@ security:
     expose-swagger: true
     expose-druid: false
     cors-allowed-origin-patterns: http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*
+
+# 本地开发环境：开启雷暴模拟器，生成动态雷击数据（仅 dev，prod 由 ThunderProductionReadinessValidator 禁止）
+thunder:
+  simulation:
+    enabled: true
+    auto-cycle: true
